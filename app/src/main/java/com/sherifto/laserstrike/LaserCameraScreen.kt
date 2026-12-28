@@ -162,8 +162,8 @@ private fun CameraGameView(onBack: () -> Unit) {
     val controller = remember(context) {
         LifecycleCameraController(context).apply {
             cameraSelector = CameraSelector.DEFAULT_BACK_CAMERA
-            // Preview must remain enabled alongside image analysis.
-            setEnabledUseCases(CameraController.PREVIEW or CameraController.IMAGE_ANALYSIS)
+            // CameraX keeps Preview enabled automatically; only analysis is selected here.
+            setEnabledUseCases(CameraController.IMAGE_ANALYSIS)
         }
     }
 
