@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -71,6 +72,13 @@ class MainActivity : ComponentActivity() {
                 if (granted) "تم منح إذن الكاميرا" else "رفض المستخدم إذن الكاميرا"
             )
         }
+
+    override fun onResume() {
+        super.onResume()
+        cameraPermissionGranted = ContextCompat.checkSelfPermission(
+            this, Manifest.permission.CAMERA
+        ) == PackageManager.PERMISSION_GRANTED
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -175,6 +183,14 @@ class MainActivity : ComponentActivity() {
                                     val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                     clipboard.setPrimaryClip(ClipData.newPlainText("تقرير التشخيص", report))
                                     Toast.makeText(this@MainActivity, "تم نسخ التقرير", Toast.LENGTH_SHORT).show()
+                                },
+                                onShare = {
+                                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(Intent.EXTRA_SUBJECT, "LASER STRIKE AR diagnostics")
+                                        putExtra(Intent.EXTRA_TEXT, report)
+                                    }
+                                    startActivity(Intent.createChooser(shareIntent, "مشاركة تقرير التشخيص"))
                                 },
                                 onClear = {
                                     ErrorLogger.clear(this@MainActivity)
@@ -394,14 +410,15 @@ private fun GuideScreen() {
 }
 
 @androidx.compose.runtime.Composable
-private fun DiagnosticsScreen(cameraGranted: Boolean, report: String, onRequestCamera: () -> Unit, onCopy: () -> Unit, onClear: () -> Unit, onTestError: () -> Unit, deviceInfo: String) {
+private fun DiagnosticsScreen(cameraGranted: Boolean, report: String, onRequestCamera: () -> Unit, onCopy: () -> Unit, onShare: () -> Unit, onClear: () -> Unit, onTestError: () -> Unit, deviceInfo: String) {
     ScreenHeading("تشخيص الجهاز", "معلومات تقنية وسجل الأخطاء")
     InfoCard("معلومات الجهاز", deviceInfo)
     InfoCard("إذن الكاميرا", if (cameraGranted) "ممنوح" else "لم يُمنح بعد")
     PrimaryAction("طلب إذن الكاميرا", "camera_permission_button", onRequestCamera)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-        SecondaryAction("نسخ التقرير", "copy_report_button", onCopy, Modifier.weight(1f))
-        SecondaryAction("مسح التقرير", "clear_report_button", onClear, Modifier.weight(1f))
+        SecondaryAction("نسخ", "copy_report_button", onCopy, Modifier.weight(1f))
+        SecondaryAction("مشاركة", "share_report_button", onShare, Modifier.weight(1f))
+        SecondaryAction("مسح", "clear_report_button", onClear, Modifier.weight(1f))
     }
     SecondaryAction("تسجيل خطأ تجريبي", "test_error_button", onTestError, Modifier.fillMaxWidth())
     Text(report, color = Color.White, fontSize = 11.sp, modifier = Modifier.fillMaxWidth().padding(top = 12.dp).testTag("diagnostics_report"))
