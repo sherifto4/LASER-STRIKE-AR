@@ -269,7 +269,18 @@ private fun CameraGameView(
             // Keep only ImageAnalysis enabled in addition to the mandatory preview.
             setEnabledUseCases(CameraController.IMAGE_ANALYSIS)
             setImageAnalysisBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-            if (lowGraphics) {\n                setImageAnalysisResolutionSelector(\n                    ResolutionSelector.Builder()\n                        .setResolutionStrategy(\n                            ResolutionStrategy(\n                                Size(480, 360),\n                                ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER\n                            )\n                        )\n                        .build()\n                )\n            }
+            if (lowGraphics) {
+                setImageAnalysisResolutionSelector(
+                    ResolutionSelector.Builder()
+                        .setResolutionStrategy(
+                            ResolutionStrategy(
+                                Size(480, 360),
+                                ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER
+                            )
+                        )
+                        .build()
+                )
+            }
         }
     }
 
