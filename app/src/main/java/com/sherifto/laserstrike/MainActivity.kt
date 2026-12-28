@@ -100,13 +100,16 @@ class MainActivity : ComponentActivity() {
                         .background(Brush.verticalGradient(listOf(BackgroundTop, BackgroundBottom))),
                     color = Color.Transparent
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 18.dp, vertical = 14.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
+                    if (screen == GameScreen.PRACTICE) {
+                        LaserCameraScreen(onBack = { screen = GameScreen.HOME })
+                    } else {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(horizontal = 18.dp, vertical = 14.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
                         if (screen != GameScreen.HOME) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -137,7 +140,7 @@ class MainActivity : ComponentActivity() {
                                 onGuide = { screen = GameScreen.GUIDE },
                                 onDiagnostics = { screen = GameScreen.DIAGNOSTICS }
                             )
-                            GameScreen.PRACTICE -> LaserCameraScreen(onBack = { screen = GameScreen.HOME })
+                            GameScreen.PRACTICE -> Unit
                             GameScreen.HOST -> HostScreen(
                                 code = roomCode,
                                 onCreate = { screen = GameScreen.ROOM }
@@ -194,6 +197,7 @@ class MainActivity : ComponentActivity() {
                             fontSize = 10.sp,
                             modifier = Modifier.padding(top = 18.dp, bottom = 8.dp)
                         )
+                        }
                     }
                 }
             }
