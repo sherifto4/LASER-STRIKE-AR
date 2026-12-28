@@ -212,7 +212,22 @@ object MatchRules {
         return next
     }
 
-    fun startNextRound(state: MatchState, nowMs: Long): MatchState {\n        if (state.matchStatus != MatchStatus.WAITING ||\n            state.playerOneRounds >= ROUNDS_TO_WIN || state.playerTwoRounds >= ROUNDS_TO_WIN\n        ) return state\n        return state.copy(\n            playerOne = PlayerState(connected = state.playerOne.connected),\n            playerTwo = PlayerState(connected = state.playerTwo.connected),\n            roundNumber = state.roundNumber + 1,\n            roundStartedAtMs = nowMs,\n            roundStatus = RoundStatus.ACTIVE,\n            matchStatus = MatchStatus.PLAYING,\n            suddenDeathStartedAtMs = null\n        )\n    }\n\n    fun setConnected(state: MatchState, playerId: PlayerId, connected: Boolean): MatchState {
+    fun startNextRound(state: MatchState, nowMs: Long): MatchState {
+        if (state.matchStatus != MatchStatus.WAITING ||
+            state.playerOneRounds >= ROUNDS_TO_WIN || state.playerTwoRounds >= ROUNDS_TO_WIN
+        ) return state
+        return state.copy(
+            playerOne = PlayerState(connected = state.playerOne.connected),
+            playerTwo = PlayerState(connected = state.playerTwo.connected),
+            roundNumber = state.roundNumber + 1,
+            roundStartedAtMs = nowMs,
+            roundStatus = RoundStatus.ACTIVE,
+            matchStatus = MatchStatus.PLAYING,
+            suddenDeathStartedAtMs = null
+        )
+    }
+
+    fun setConnected(state: MatchState, playerId: PlayerId, connected: Boolean): MatchState {
         val updated = state.player(playerId).copy(connected = connected)
         if (!connected && state.matchStatus == MatchStatus.PLAYING) {
             return state.withPlayer(playerId, updated).copy(matchStatus = MatchStatus.DISCONNECTED)
