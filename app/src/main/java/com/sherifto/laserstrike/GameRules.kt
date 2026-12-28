@@ -1,7 +1,5 @@
 package com.sherifto.laserstrike
 
-import kotlin.math.max
-
 enum class HitZone { HEAD, BODY, MISS }
 
 data class HitTarget(
@@ -160,7 +158,7 @@ object MatchRules {
         } else {
             state.copy(playerTwo = updatedShooter, playerOne = newTarget)
         }
-        if (damage > 0 && newTarget.health == 0) next = finishRound(next, shooter)
+        if (damage > 0 && (newTarget.health == 0 || next.roundStatus == RoundStatus.SUDDEN_DEATH)) next = finishRound(next, shooter)
         return ActionResult(next, damage)
     }
 
@@ -197,7 +195,7 @@ object MatchRules {
         val target = state.player(targetId)
         val updatedTarget = target.copy(health = (target.health - GRENADE_DAMAGE).coerceAtLeast(0))
         var next = state.withPlayer(shooter, updatedShooter).withPlayer(targetId, updatedTarget)
-        if (updatedTarget.health == 0) next = finishRound(next, shooter)
+        if (updatedTarget.health == 0 || next.roundStatus == RoundStatus.SUDDEN_DEATH) next = finishRound(next, shooter)
         return ActionResult(next, GRENADE_DAMAGE)
     }
 
@@ -214,7 +212,7 @@ object MatchRules {
         return next
     }
 
-    fun setConnected(state: MatchState, playerId: PlayerId, connected: Boolean): MatchState {
+    fun startNextRound(state: MatchState, nowMs: Long): MatchState {\n        if (state.matchStatus != MatchStatus.WAITING ||\n            state.playerOneRounds >= ROUNDS_TO_WIN || state.playerTwoRounds >= ROUNDS_TO_WIN\n        ) return state\n        return state.copy(\n            playerOne = PlayerState(connected = state.playerOne.connected),\n            playerTwo = PlayerState(connected = state.playerTwo.connected),\n            roundNumber = state.roundNumber + 1,\n            roundStartedAtMs = nowMs,\n            roundStatus = RoundStatus.ACTIVE,\n            matchStatus = MatchStatus.PLAYING,\n            suddenDeathStartedAtMs = null\n        )\n    }\n\n    fun setConnected(state: MatchState, playerId: PlayerId, connected: Boolean): MatchState {
         val updated = state.player(playerId).copy(connected = connected)
         if (!connected && state.matchStatus == MatchStatus.PLAYING) {
             return state.withPlayer(playerId, updated).copy(matchStatus = MatchStatus.DISCONNECTED)
