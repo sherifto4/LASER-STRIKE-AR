@@ -109,7 +109,7 @@ class MainActivity : ComponentActivity() {
                     color = Color.Transparent
                 ) {
                     if (screen == GameScreen.PRACTICE) {
-                        LaserCameraScreen(onBack = { screen = GameScreen.HOME })
+                        LaserCameraScreen(\n                            onBack = { screen = GameScreen.HOME },\n                            selectedWeapon = selectedWeapon,\n                            soundEnabled = soundEnabled,\n                            vibrationEnabled = vibrationEnabled,\n                            lowGraphics = lowGraphics\n                        )
                     } else {
                         Column(
                             modifier = Modifier
