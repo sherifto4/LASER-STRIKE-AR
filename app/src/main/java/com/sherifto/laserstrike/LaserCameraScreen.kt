@@ -257,7 +257,7 @@ private fun CameraGameView(
     val scope = rememberCoroutineScope()
     var target by remember { mutableStateOf<CameraTarget?>(null) }
     var previewSize by remember { mutableStateOf(IntSize.Zero) }
-    var gameState by remember { mutableStateOf(PracticeState()) }
+    var matchState by remember { mutableStateOf(MatchRules.newMatch(SystemClock.elapsedRealtime())) }
     var message by remember { mutableStateOf("وجّه علامة التصويب إلى اللاعب") }
     var cameraStatus by remember { mutableStateOf("جارٍ تهيئة الكاميرا") }
     var detectionFps by remember { mutableIntStateOf(0) }
@@ -387,47 +387,79 @@ private fun CameraGameView(
         }
     }
 
-    fun fire() {
-        if (gameState.overheated || gameState.heat >= 100) {
-            message = "السلاح ساخن — برّده حتى 30% قبل الإطلاق"
-            return
-        }
-
-        val aimX = previewSize.width / 2f
-        val aimY = previewSize.height / 2f
-        val zone = GameRules.classifyHit(aimX, aimY, target?.toHitTarget())
-        val result = GameRules.shoot(gameState, zone, GameRules.weapon(selectedWeapon))
-        if (result.blockedByHeat) {
-            message = "السلاح ساخن — برّده قبل الإطلاق"
-            return
-        }
-
-        gameState = result.state
-        beamJob?.cancel()
-        beamJob = scope.launch {
-            beamVisible = true
-            delay(110)
-            beamVisible = false
-        }
-        playShotFeedback()
-        message = when (result.zone) {
-            HitZone.HEAD -> "إصابة تقديرية في الرأس! -${result.damage}"
-            HitZone.BODY -> "إصابة تقديرية في الجسم! -${result.damage}"
-            HitZone.MISS -> if (target == null) "لم يُكتشف لاعب — طلقة ضائعة" else "طلقة ضائعة"
-        }
-        if (gameState.health == 0) message = "انتهت التجربة — أُسقط الهدف"
-    }
-
     var paused by remember { mutableStateOf(false) }
     var aimMode by remember { mutableStateOf(false) }
     var elapsedSeconds by remember { mutableIntStateOf(0) }
+    var reloading by remember { mutableStateOf(false) }
+
+    fun fire() {
+        if (paused) { message = "المباراة متوقفة مؤقتًا"; return }
+        val detectedZone = GameRules.classifyHit(previewSize.width / 2f, previewSize.height / 2f, target?.toHitTarget())
+        val zone = when (detectedZone) {
+            HitZone.HEAD -> com.sherifto.laserstrike.HitZone.HEAD
+            HitZone.BODY -> com.sherifto.laserstrike.HitZone.BODY
+            HitZone.MISS -> com.sherifto.laserstrike.HitZone.MISS
+        }
+        val result = MatchRules.fire(matchState, PlayerId.ONE, zone, SystemClock.elapsedRealtime())
+        if (result.error != null) {
+            message = when (result.error) {
+                ActionError.EMPTY_AMMO -> "NO AMMO"
+                ActionError.RELOADING -> "RELOADING"
+                else -> "لا يمكن الإطلاق الآن"
+            }
+            return
+        }
+        matchState = result.state
+        beamJob?.cancel()
+        beamJob = scope.launch { beamVisible = true; delay(110); beamVisible = false }
+        playShotFeedback()
+        message = when (detectedZone) {
+            HitZone.HEAD -> "HEAD HIT -${result.damage}"
+            HitZone.BODY -> "BODY HIT -${result.damage}"
+            HitZone.MISS -> "MISS"
+        }
+        if (matchState.playerTwo.health == 0) message = "TARGET DOWN"
+    }
+
+    fun reload() {
+        if (paused) return
+        val result = MatchRules.reload(matchState, PlayerId.ONE, SystemClock.elapsedRealtime())
+        if (result.error != null || result.state == matchState) {
+            message = if (matchState.playerOne.ammo == MatchRules.MAGAZINE_SIZE) "المخزن ممتلئ" else "لا يمكن التعمير الآن"
+            return
+        }
+        matchState = result.state
+        reloading = true
+        message = "RELOADING • 2s"
+    }
+
+    fun throwGrenade() {
+        if (paused) return
+        val result = MatchRules.grenade(matchState, PlayerId.ONE, target != null, SystemClock.elapsedRealtime())
+        if (result.error != null) {
+            message = when (result.error) {
+                ActionError.GRENADE_USED -> "تم استخدام القنبلة"
+                ActionError.TARGET_NOT_VISIBLE -> "KEEP THE PLAYER IN VIEW"
+                else -> "لا يمكن استخدام القنبلة"
+            }
+        } else {
+            matchState = result.state
+            message = "GRENADE HIT -100"
+            playShotFeedback()
+        }
+    }
+
     LaunchedEffect(paused) {
         while (!paused) {
             delay(1_000)
             elapsedSeconds += 1
+            val now = SystemClock.elapsedRealtime()
+            matchState = MatchRules.tick(matchState, now)
+            reloading = matchState.playerOne.reloadingUntilMs > now
         }
     }
-    val timeLabel = "%02d:%02d".format(elapsedSeconds / 60, elapsedSeconds % 60)
+    val remainingSeconds = (90 - elapsedSeconds).coerceAtLeast(0)
+    val timeLabel = "%02d:%02d".format(remainingSeconds / 60, remainingSeconds % 60)
 
     Box(Modifier.fillMaxSize().onSizeChanged { previewSize = it }) {
         AndroidView(
@@ -494,7 +526,7 @@ private fun CameraGameView(
             Modifier.align(Alignment.CenterStart).padding(start = 9.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text("600", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text("${matchState.playerOne.health}/600", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             Box(Modifier.padding(top = 5.dp).size(width = 5.dp, height = 142.dp)
                 .clip(CircleShape).background(Color.White.copy(alpha = 0.18f))) {
                 Box(Modifier.fillMaxWidth().fillMaxSize()
@@ -509,7 +541,7 @@ private fun CameraGameView(
             Modifier.align(Alignment.CenterEnd).padding(end = 9.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text("21/21", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text("${matchState.playerOne.ammo}/21", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.padding(top = 6.dp)) {
                 repeat(7) {
                     Box(Modifier.size(width = 4.dp, height = 64.dp)
@@ -528,7 +560,7 @@ private fun CameraGameView(
                 .padding(horizontal = 13.dp, vertical = 6.dp)
         )
 
-        if (gameState.health <= 0) {
+        if (matchState.playerTwo.health <= 0) {
             Text("TARGET DOWN", color = Color.White, fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.align(Alignment.Center)
@@ -542,7 +574,7 @@ private fun CameraGameView(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             HudCircle("AIM", 54, aimMode) { aimMode = !aimMode }
-            HudCircle("◉", 48, false) { message = "القنبلة الافتراضية ستُفعّل في مرحلة المؤثرات" }
+            HudCircle(if (matchState.playerOne.grenadeAvailable) "◉ 1" else "◉ 0", 48, false) { throwGrenade() }
         }
 
         Column(
@@ -550,18 +582,9 @@ private fun CameraGameView(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(9.dp)
         ) {
-            HudCircle("↻", 43, false) {
-                message = "إعادة التعمير ستُفعّل مع نظام الذخيرة"
-            }
+            HudCircle(if (reloading) "2s" else "↻", 43, reloading) { reload() }
             HudCircle("FIRE", 70, false) {
-                if (!paused) {
-                    if (gameState.health <= 0) {
-                        gameState = PracticeState()
-                        message = "وجّه علامة التصويب إلى اللاعب"
-                    } else fire()
-                } else {
-                    message = "المباراة متوقفة مؤقتًا"
-                }
+                fire()
             }
         }
 
