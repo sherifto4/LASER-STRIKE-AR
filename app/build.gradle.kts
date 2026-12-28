@@ -57,6 +57,8 @@ dependencies {
     // Bundled on-device pose model; no frame upload or cloud processing.
     implementation("com.google.mlkit:pose-detection:18.0.0-beta5")
 
+    testImplementation("junit:junit:4.13.2")
+
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
