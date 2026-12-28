@@ -109,7 +109,13 @@ class MainActivity : ComponentActivity() {
                     color = Color.Transparent
                 ) {
                     if (screen == GameScreen.PRACTICE) {
-                        LaserCameraScreen(\n                            onBack = { screen = GameScreen.HOME },\n                            selectedWeapon = selectedWeapon,\n                            soundEnabled = soundEnabled,\n                            vibrationEnabled = vibrationEnabled,\n                            lowGraphics = lowGraphics\n                        )
+                        LaserCameraScreen(
+                            onBack = { screen = GameScreen.HOME },
+                            selectedWeapon = selectedWeapon,
+                            soundEnabled = soundEnabled,
+                            vibrationEnabled = vibrationEnabled,
+                            lowGraphics = lowGraphics
+                        )
                     } else {
                         Column(
                             modifier = Modifier
@@ -146,7 +152,10 @@ class MainActivity : ComponentActivity() {
                                 onWeapons = { screen = GameScreen.WEAPONS },
                                 onSettings = { screen = GameScreen.SETTINGS },
                                 onGuide = { screen = GameScreen.GUIDE },
-                                onDiagnostics = {\n                                    report = ErrorLogger.getReport(this@MainActivity)\n                                    screen = GameScreen.DIAGNOSTICS\n                                }
+                                onDiagnostics = {
+                                    report = ErrorLogger.getReport(this@MainActivity)
+                                    screen = GameScreen.DIAGNOSTICS
+                                }
                             )
                             GameScreen.PRACTICE -> Unit
                             GameScreen.HOST -> HostScreen(
