@@ -253,13 +253,13 @@ private fun CameraGameView(
     var beamVisible by remember { mutableStateOf(false) }
     var beamJob by remember { mutableStateOf<Job?>(null) }
 
-    val controller = remember(context) {
+    val controller = remember(context, lowGraphics) {
         LifecycleCameraController(context).apply {
             cameraSelector = CameraSelector.DEFAULT_BACK_CAMERA
             // Preview is a required, always-enabled CameraController use case.
             // Keep only ImageAnalysis enabled in addition to the mandatory preview.
             setEnabledUseCases(CameraController.IMAGE_ANALYSIS)
-            setImageAnalysisBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+            setImageAnalysisBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)\n            if (lowGraphics) {\n                setImageAnalysisResolutionSelector(\n                    ResolutionSelector.Builder()\n                        .setResolutionStrategy(\n                            ResolutionStrategy(\n                                Size(480, 360),\n                                ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER\n                            )\n                        )\n                        .build()\n                )\n            }
         }
     }
 

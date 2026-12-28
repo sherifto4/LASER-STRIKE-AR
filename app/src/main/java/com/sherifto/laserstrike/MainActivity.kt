@@ -146,7 +146,7 @@ class MainActivity : ComponentActivity() {
                                 onWeapons = { screen = GameScreen.WEAPONS },
                                 onSettings = { screen = GameScreen.SETTINGS },
                                 onGuide = { screen = GameScreen.GUIDE },
-                                onDiagnostics = { screen = GameScreen.DIAGNOSTICS }
+                                onDiagnostics = {\n                                    report = ErrorLogger.getReport(this@MainActivity)\n                                    screen = GameScreen.DIAGNOSTICS\n                                }
                             )
                             GameScreen.PRACTICE -> Unit
                             GameScreen.HOST -> HostScreen(
