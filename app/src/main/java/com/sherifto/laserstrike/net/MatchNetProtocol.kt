@@ -116,7 +116,8 @@ object MatchMessageCodec {
         return json.toString()
     }
 
-    fun decode(raw: String): MatchMessage? {\n        return try {
+    fun decode(raw: String): MatchMessage? {
+        return try {
         val j = JSONObject(raw)
         if (j.optInt("v", -1) != VERSION) return null
         val id = j.getString("matchId")
