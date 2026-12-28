@@ -137,24 +137,7 @@ class MainActivity : ComponentActivity() {
                                 onGuide = { screen = GameScreen.GUIDE },
                                 onDiagnostics = { screen = GameScreen.DIAGNOSTICS }
                             )
-                            GameScreen.PRACTICE -> PracticeScreen(
-                                health = health,
-                                heat = heat,
-                                shots = shots,
-                                weapon = selectedWeapon,
-                                onFire = {
-                                    if (heat < 100) {
-                                        shots += 1
-                                        heat = (heat + when (selectedWeapon) {
-                                            "المسدس" -> 8
-                                            "القناص" -> 30
-                                            else -> 5
-                                        }).coerceAtMost(100)
-                                    }
-                                },
-                                onCool = { heat = (heat - 30).coerceAtLeast(0) },
-                                onReset = { health = 100; heat = 0; shots = 0 }
-                            )
+                            GameScreen.PRACTICE -> LaserCameraScreen(onBack = { screen = GameScreen.HOME })
                             GameScreen.HOST -> HostScreen(
                                 code = roomCode,
                                 onCreate = { screen = GameScreen.ROOM }
