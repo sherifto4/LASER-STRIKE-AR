@@ -26,11 +26,15 @@ import androidx.camera.view.CameraController
 import androidx.camera.view.LifecycleCameraController
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -54,6 +58,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.onSizeChanged
@@ -191,7 +196,7 @@ fun LaserCameraScreen(
             text = {
                 Text(
                     "تُحلل وضعية اللاعب محليًا على هذا الهاتف فقط. لا يتم تسجيل الصور أو الفيديو أو حفظهما أو إرسالهما. " +
-                        "تأكد من موافقة المشاركين وإخلاء المكان من العوائق، ولا تستخدم ليزرًا حقيقيًا."
+                        "تأكد من موافقة المشاركين وإخلاء المكان. ممنوع اللعب قرب الشرفات أو السلالم أو الشارع، ولا تستخدم ليزرًا حقيقيًا."
                 )
             },
             confirmButton = {
@@ -257,6 +262,17 @@ private fun CameraGameView(
     var detectionCycleMs by remember { mutableLongStateOf(0L) }
     var beamVisible by remember { mutableStateOf(false) }
     var beamJob by remember { mutableStateOf<Job?>(null) }
+    var paused by remember { mutableStateOf(false) }
+    var aiming by remember { mutableStateOf(false) }
+    var roundSeconds by remember { mutableIntStateOf(90) }
+
+    LaunchedEffect(paused, roundSeconds) {
+        while (!paused && roundSeconds > 0) {
+            delay(1_000)
+            roundSeconds -= 1
+        }
+        if (roundSeconds == 0) message = "انتهى الوقت"
+    }
 
     val toneGenerator = remember(soundEnabled) {
         if (soundEnabled) ToneGenerator(AudioManager.STREAM_MUSIC, 65) else null
@@ -381,6 +397,7 @@ private fun CameraGameView(
     }
 
     fun fire() {
+        if (paused) return
         if (gameState.overheated || gameState.heat >= 100) {
             message = "السلاح ساخن — برّده حتى 30% قبل الإطلاق"
             return
@@ -418,126 +435,115 @@ private fun CameraGameView(
                     preview.scaleType = PreviewView.ScaleType.FILL_CENTER
                     preview.controller = controller
                     preview.previewStreamState.observe(lifecycleOwner) { streamState ->
-                        cameraStatus = if (streamState == PreviewView.StreamState.STREAMING) {
-                            "معاينة الكاميرا تعمل"
-                        } else {
-                            "في انتظار بث الكاميرا"
-                        }
+                        cameraStatus = if (streamState == PreviewView.StreamState.STREAMING) "معاينة الكاميرا تعمل"
+                        else "في انتظار بث الكاميرا"
                     }
                 }
             },
             modifier = Modifier.fillMaxSize()
         )
-
         Canvas(Modifier.fillMaxSize()) {
             val current = target
             current?.body?.let { body ->
-                drawRect(
-                    Color(0xFF5BFF9A),
-                    body.topLeft,
-                    androidx.compose.ui.geometry.Size(body.width, body.height),
-                    style = Stroke(width = 3f)
-                )
+                drawRect(Color(0x995BFF9A), body.topLeft,
+                    androidx.compose.ui.geometry.Size(body.width, body.height), style = Stroke(width = 2f))
             }
             current?.head?.let { head ->
-                drawCircle(Color(0xFFFF5252), current.headRadius, head, style = Stroke(width = 3f))
+                drawCircle(Color(0x99FF5252), current.headRadius, head, style = Stroke(width = 2f))
             }
-
-            drawCircle(Color.Cyan, 23f, center, style = Stroke(width = 4f))
-            drawCircle(Color.Cyan, 4f, center)
-
-            // Stylized fictional blaster and glove; no real laser hardware is used.
-            val gunBase = Offset(size.width * 0.13f, size.height * 0.82f)
-            drawRoundRect(
-                color = Color(0xFF26364F),
-                topLeft = Offset(gunBase.x, gunBase.y),
-                size = androidx.compose.ui.geometry.Size(size.width * 0.16f, size.height * 0.055f),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(14f)
-            )
-            drawRoundRect(
-                color = Color(0xFF8294AE),
-                topLeft = Offset(gunBase.x + size.width * 0.12f, gunBase.y - size.height * 0.025f),
-                size = androidx.compose.ui.geometry.Size(size.width * 0.09f, size.height * 0.035f),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(8f)
-            )
-            val grip = Path().apply {
-                moveTo(gunBase.x + size.width * 0.045f, gunBase.y + size.height * 0.045f)
-                lineTo(gunBase.x + size.width * 0.11f, gunBase.y + size.height * 0.045f)
-                lineTo(gunBase.x + size.width * 0.13f, gunBase.y + size.height * 0.13f)
-                lineTo(gunBase.x + size.width * 0.055f, gunBase.y + size.height * 0.13f)
-                close()
-            }
-            drawPath(grip, Color(0xFF526A88))
-            drawRoundRect(
-                color = Color(0xFFB77E62),
-                topLeft = Offset(gunBase.x - size.width * 0.01f, gunBase.y + size.height * 0.02f),
-                size = androidx.compose.ui.geometry.Size(size.width * 0.11f, size.height * 0.045f),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(16f)
-            )
-
-            if (beamVisible) {
-                val barrel = Offset(gunBase.x + size.width * 0.205f, gunBase.y - size.height * 0.008f)
-                drawLine(Color(0x5538EFFF), barrel, center, strokeWidth = 13f)
-                drawLine(Color(0xFF8BFFFF), barrel, center, strokeWidth = 3f)
-            }
+            val reticleColor = if (aiming) Color(0xFFFFE6A3) else Color(0xDDEFFFFF)
+            drawCircle(reticleColor, if (aiming) 34f else 24f, center, style = Stroke(width = 2f))
+            drawLine(reticleColor, Offset(center.x - 34f, center.y), Offset(center.x - 12f, center.y), 2f)
+            drawLine(reticleColor, Offset(center.x + 12f, center.y), Offset(center.x + 34f, center.y), 2f)
+            drawLine(reticleColor, Offset(center.x, center.y - 34f), Offset(center.x, center.y - 12f), 2f)
+            drawLine(reticleColor, Offset(center.x, center.y + 12f), Offset(center.x, center.y + 34f), 2f)
+            if (beamVisible) drawLine(Color(0xAAEFFFFF), center, Offset(center.x, center.y + 90f), 4f)
         }
-
-        Column(
-            Modifier.align(Alignment.TopStart).padding(12.dp)
-        ) {
-            Text(
-                "الصحة: ${gameState.health}/100  •  الطلقات: ${gameState.shots}",
-                color = Color.White,
-                fontSize = 16.sp
-            )
-            Text(
-                "الحرارة: ${gameState.heat}%  •  ${if (gameState.heat >= 100) "السلاح متوقف" else selectedWeapon}",
-                color = if (gameState.overheated || gameState.heat >= 100) Color.Red else Color.Cyan,
-                fontSize = 14.sp
-            )
-            LinearProgressIndicator(
-                progress = { gameState.heat / 100f },
-                modifier = Modifier.fillMaxWidth(0.34f).padding(top = 3.dp),
-                color = if (gameState.heat >= 100) Color.Red else Color.Cyan
-            )
-            Text(message, color = Color.White, fontSize = 13.sp)
-            if (BuildConfig.DEBUG) {
-                val pointText = target?.let {
-                    "الرأس=(${it.head?.x?.toInt() ?: -1},${it.head?.y?.toInt() ?: -1}) " +
-                        "الجسم=(${it.body.left.toInt()},${it.body.top.toInt()},${it.body.right.toInt()},${it.body.bottom.toInt()})"
-                } ?: "لا توجد نقاط جسم"
-                Text(
-                    "DEBUG • FPS تحليل: $detectionFps • دورة الكشف: ${detectionCycleMs}ms\n" +
-                        "Camera: $cameraStatus\n$pointText",
-                    color = Color(0xFFFFE082),
-                    fontSize = 10.sp
-                )
-            }
-        }
-
-        TextButton(
-            onClick = onBack,
-            modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)
-        ) { Text("رجوع", color = Color.White) }
-
         Row(
-            modifier = Modifier.align(Alignment.BottomEnd).padding(18.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.align(Alignment.TopStart).padding(10.dp)
+                .background(Color(0x66000000), androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
+                .border(1.dp, Color(0x66FFFFFF), androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
+                .padding(horizontal = 8.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TextButton(onClick = {
-                gameState = GameRules.cool(gameState)
-                message = if (gameState.overheated) "التبريد مستمر — يلزم الوصول إلى 30%" else "السلاح جاهز"
-            }) { Text("تبريد", color = Color.Cyan) }
-            Button(
-                onClick = {
-                    if (gameState.health <= 0) {
-                        gameState = PracticeState()
-                        message = "وجّه علامة التصويب إلى اللاعب"
-                    } else fire()
-                },
-                modifier = Modifier.size(104.dp)
-            ) { Text(if (gameState.health <= 0) "إعادة" else "FIRE") }
+            Text(if (paused) "▶" else "Ⅱ", color = Color.White, fontSize = 18.sp,
+                modifier = Modifier.clickable { paused = !paused; message = if (paused) "اللعبة متوقفة مؤقتًا" else "استكمل اللعب" }.padding(8.dp))
+            Text("%02d:%02d".format(roundSeconds / 60, roundSeconds % 60), color = Color.White, fontSize = 17.sp)
         }
+        Column(modifier = Modifier.align(Alignment.CenterStart).padding(start = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("HP", color = Color.White.copy(alpha = 0.8f), fontSize = 10.sp)
+            Box(Modifier.padding(vertical = 4.dp).size(width = 10.dp, height = 128.dp)
+                .background(Color(0x55333333), androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                .border(1.dp, Color(0x88FFFFFF), androidx.compose.foundation.shape.RoundedCornerShape(8.dp)),
+                contentAlignment = Alignment.BottomCenter) {
+                Box(Modifier.fillMaxWidth().fillMaxHeight((gameState.health / 100f).coerceIn(0f, 1f))
+                    .background(Color(0xDDEBFFF2), androidx.compose.foundation.shape.RoundedCornerShape(8.dp)))
+            }
+            Text("${gameState.health * 5}", color = Color.White, fontSize = 15.sp)
+        }
+        Column(modifier = Modifier.align(Alignment.TopEnd).padding(10.dp)
+            .background(Color(0x66000000), androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+            .border(1.dp, Color(0x66FFFFFF), androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+            .padding(horizontal = 10.dp, vertical = 7.dp), horizontalAlignment = Alignment.End) {
+            Text("AMMO", color = Color.White.copy(alpha = 0.78f), fontSize = 9.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.padding(vertical = 4.dp)) {
+                repeat(7) {
+                    Box(Modifier.size(width = 8.dp, height = 17.dp)
+                        .background(Color(0xDDEFFFFF), androidx.compose.foundation.shape.RoundedCornerShape(2.dp)))
+                }
+            }
+            Text("21", color = Color.White, fontSize = 20.sp)
+        }
+        Column(modifier = Modifier.align(Alignment.TopCenter).padding(top = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(message, color = Color.White, fontSize = 13.sp,
+                modifier = Modifier.background(Color(0x77000000), androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
+                    .border(1.dp, Color(0x55FFFFFF), androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
+                    .padding(horizontal = 14.dp, vertical = 6.dp))
+            if (target == null) Text("خلّي الخصم في الكاميرا", color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp)
+        }
+        Row(modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
+            HudRoundButton("G", "قنبلة", Color(0x66777777)) { message = "القنبلة الافتراضية ستُفعّل في دفعة السلاح" }
+            HudRoundButton("↻", "تعمير", Color(0x66777777)) { message = "نظام التعمير سيُفعّل في دفعة السلاح" }
+            HudRoundButton(if (aiming) "×" else "◎", "AIM", Color(0x66777777)) {
+                aiming = !aiming
+                message = if (aiming) "وضع التقريب التجريبي" else "عودة للمنظور العادي"
+            }
+            HudRoundButton(if (gameState.health <= 0) "↺" else "F", "FIRE", Color(0xAAFFFFFF)) {
+                if (gameState.health <= 0) { gameState = PracticeState(); message = "تمت إعادة التجربة" } else fire()
+            }
+        }
+        TextButton(onClick = onBack, modifier = Modifier.align(Alignment.BottomStart).padding(8.dp)) {
+            Text("خروج", color = Color.White)
+        }
+        if (paused) {
+            Box(Modifier.fillMaxSize().background(Color(0x99000000)).clickable { paused = false },
+                contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("إيقاف مؤقت", color = Color.White, fontSize = 24.sp)
+                    TextButton(onClick = { paused = false; message = "استكمل اللعب" }) { Text("استكمال", color = Color.White) }
+                }
+            }
+        }
+        if (BuildConfig.DEBUG) {
+            Text("DEBUG • FPS: $detectionFps • دورة الكشف: ${detectionCycleMs}ms • $cameraStatus",
+                color = Color(0xFFFFE082), fontSize = 9.sp,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 5.dp)
+                    .background(Color(0x66000000)).padding(horizontal = 5.dp))
+        }
+    }
+}
+
+@Composable
+private fun HudRoundButton(label: String, description: String, fill: Color, onClick: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(if (label == "F" || label == "↺") 66.dp else 54.dp)
+            .background(fill, CircleShape).border(1.dp, Color(0xCCFFFFFF), CircleShape)
+            .clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+            Text(label, color = Color(0xFF17202B), fontSize = 21.sp)
+        }
+        Text(description, color = Color.White, fontSize = 9.sp)
     }
 }
