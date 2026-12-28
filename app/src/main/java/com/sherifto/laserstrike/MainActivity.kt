@@ -161,10 +161,10 @@ class MainActivity : ComponentActivity() {
                             )
                             GameScreen.JOIN -> JoinScreen(
                                 code = joinCode,
-                                onCodeChange = { joinCode = it.take(4).filter(Char::isDigit) },
-                                onJoin = { if (joinCode.length == 4) screen = GameScreen.ROOM }
+                                onCodeChange = { joinCode = it.take(4).filter { digit -> digit.isDigit() } },
+                                onJoin = { if (joinCode.length == 4) { roomCode = joinCode; screen = GameScreen.ROOM } }
                             )
-                            GameScreen.ROOM -> RoomScreen(code = if (screen == GameScreen.ROOM && joinCode.length == 4) joinCode else roomCode)
+                            GameScreen.ROOM -> RoomScreen(code = roomCode)
                             GameScreen.WEAPONS -> WeaponsScreen(
                                 selected = selectedWeapon,
                                 onSelect = { selectedWeapon = it }
