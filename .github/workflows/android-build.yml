@@ -41,7 +41,7 @@ jobs:
           api-level: 35
           target: default
           arch: x86_64
-          profile: Pixel_2
+          device: pixel_6
           disable-animations: true
           script: gradle :app:connectedDebugAndroidTest --stacktrace
 
