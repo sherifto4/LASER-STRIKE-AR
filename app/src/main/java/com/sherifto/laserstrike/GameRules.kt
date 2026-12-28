@@ -19,7 +19,8 @@ data class WeaponProfile(val bodyDamage: Int, val heatPerShot: Int) {
 data class PracticeState(
     val health: Int = 100,
     val heat: Int = 0,
-    val shots: Int = 0
+    val shots: Int = 0,
+    val overheated: Boolean = false
 )
 
 data class ShotResult(
@@ -54,7 +55,7 @@ object GameRules {
         zone: HitZone,
         weapon: WeaponProfile
     ): ShotResult {
-        if (state.heat >= 100) {
+        if (state.overheated || state.heat >= 100) {
             return ShotResult(state, HitZone.MISS, 0, blockedByHeat = true)
         }
         val damage = when (zone) {
@@ -66,7 +67,8 @@ object GameRules {
             state = PracticeState(
                 health = (state.health - damage).coerceAtLeast(0),
                 heat = (state.heat + weapon.heatPerShot).coerceAtMost(100),
-                shots = state.shots + 1
+                shots = state.shots + 1,
+                overheated = state.overheated || state.heat + weapon.heatPerShot >= 100
             ),
             zone = zone,
             damage = damage,
@@ -76,4 +78,10 @@ object GameRules {
 
     fun cool(heat: Int, amount: Int = 30): Int =
         (heat - amount.coerceAtLeast(0)).coerceAtLeast(0)
+
+    fun cool(state: PracticeState, amount: Int = 30): PracticeState {
+        val newHeat = cool(state.heat, amount)
+        val wasOverheated = state.overheated || state.heat >= 100
+        return state.copy(heat = newHeat, overheated = wasOverheated && newHeat > 30)
+    }
 }

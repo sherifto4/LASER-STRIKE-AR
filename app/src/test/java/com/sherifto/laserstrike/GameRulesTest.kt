@@ -44,11 +44,25 @@ class GameRulesTest {
         val blocked = GameRules.shoot(heated.state, HitZone.HEAD, rifle)
         assertTrue(blocked.blockedByHeat)
         assertEquals(heated.state, blocked.state)
+        assertTrue(heated.state.overheated)
     }
 
     @Test fun coolingStopsAtZero() {
         assertEquals(70, GameRules.cool(100))
         assertEquals(0, GameRules.cool(10))
+    }
+
+    @Test fun overheatedWeaponUnlocksOnlyAtThirtyPercentOrLower() {
+        var state = PracticeState(heat = 100, overheated = true)
+        state = GameRules.cool(state)
+        assertEquals(70, state.heat)
+        assertTrue(state.overheated)
+        state = GameRules.cool(state)
+        assertEquals(40, state.heat)
+        assertTrue(state.overheated)
+        state = GameRules.cool(state)
+        assertEquals(10, state.heat)
+        assertFalse(state.overheated)
     }
 
     @Test fun aMissStillConsumesOneShotAndWeaponHeat() {

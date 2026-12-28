@@ -13,6 +13,7 @@ import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
@@ -148,6 +149,7 @@ fun LaserCameraScreen(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    BackHandler(onBack = onBack)
     var cameraGranted by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
@@ -331,13 +333,6 @@ private fun CameraGameView(
         }
     }
 
-    LaunchedEffect(beamVisible) {
-        if (beamVisible) {
-            delay(110)
-            beamVisible = false
-        }
-    }
-
     fun playShotFeedback() {
         if (soundEnabled) {
             try {
@@ -364,8 +359,8 @@ private fun CameraGameView(
     }
 
     fun fire() {
-        if (gameState.heat >= 100) {
-            message = "السلاح ساخن — برّده قبل الإطلاق"
+        if (gameState.overheated || gameState.heat >= 100) {
+            message = "السلاح ساخن — برّده حتى 30% قبل الإطلاق"
             return
         }
 
@@ -475,7 +470,7 @@ private fun CameraGameView(
             )
             Text(
                 "الحرارة: ${gameState.heat}%  •  ${if (gameState.heat >= 100) "السلاح متوقف" else selectedWeapon}",
-                color = if (gameState.heat >= 100) Color.Red else Color.Cyan,
+                color = if (gameState.overheated || gameState.heat >= 100) Color.Red else Color.Cyan,
                 fontSize = 14.sp
             )
             LinearProgressIndicator(
@@ -509,8 +504,8 @@ private fun CameraGameView(
             verticalAlignment = Alignment.CenterVertically
         ) {
             TextButton(onClick = {
-                gameState = gameState.copy(heat = GameRules.cool(gameState.heat))
-                message = "تم تبريد السلاح"
+                gameState = GameRules.cool(gameState)
+                message = if (gameState.overheated) "التبريد مستمر — يلزم الوصول إلى 30%" else "السلاح جاهز"
             }) { Text("تبريد", color = Color.Cyan) }
             Button(
                 onClick = {
