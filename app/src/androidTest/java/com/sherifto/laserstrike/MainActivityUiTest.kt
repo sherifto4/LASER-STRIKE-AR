@@ -29,13 +29,11 @@ class MainActivityUiTest {
     }
 
     @Test
-    fun practiceScreenFireAndResetWork() {
+    fun practiceOpensCameraSafetyConsentBeforePermission() {
         composeRule.onNodeWithTag("home_practice_button").performClick()
-        composeRule.onNodeWithText("ساحة التدريب").assertIsDisplayed()
-        composeRule.onNodeWithTag("practice_fire_button").performClick()
-        composeRule.onNodeWithText("الطلقات  1").assertIsDisplayed()
-        composeRule.onNodeWithTag("practice_reset_button").performClick()
-        composeRule.onNodeWithText("الطلقات  0").assertIsDisplayed()
+        composeRule.onNodeWithText("موافقة قبل تشغيل الكاميرا").assertIsDisplayed()
+        composeRule.onNodeWithText("لن يتم تسجيل الصور أو الفيديو").assertIsDisplayed()
+        composeRule.onNodeWithText("موافق وتشغيل الكاميرا").assertIsDisplayed()
     }
 
     @Test
