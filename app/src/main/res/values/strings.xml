@@ -5,4 +5,11 @@
     <string name="camera_permission_granted">تم منح إذن الكاميرا</string>
     <string name="camera_permission_not_granted">إذن الكاميرا لم يُمنح بعد</string>
     <string name="camera_permission_button">طلب إذن الكاميرا</string>
+    <string name="diagnostics_title">تشخيص الأخطاء</string>
+    <string name="diagnostics_description">التقرير محفوظ على هاتفك فقط. انسخه وأرسله للمطور عند حدوث مشكلة.</string>
+    <string name="copy_report">نسخ التقرير</string>
+    <string name="clear_report">مسح التقرير</string>
+    <string name="test_error_logging">اختبار تسجيل خطأ تجريبي</string>
+    <string name="report_copied">تم نسخ تقرير التشخيص</string>
+    <string name="report_cleared">تم مسح التقرير</string>
 </resources>
