@@ -39,7 +39,7 @@ jobs:
         run: gradle :app:testDebugUnitTest --stacktrace
 
       - name: Run UI tests on Android emulator
-        uses: reactivecircus/android-emulator-runner@v2.32.0
+        uses: reactivecircus/android-emulator-runner@v2.38.0
         with:
           api-level: 35
           target: default
@@ -57,7 +57,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Upload debug APK
-        if: always()
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: LASER-STRIKE-AR-debug
