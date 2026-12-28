@@ -33,6 +33,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
@@ -152,6 +154,7 @@ private fun CameraGameView(onBack: () -> Unit) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var target by remember { mutableStateOf<CameraTarget?>(null) }
+    var previewSize by remember { mutableStateOf(IntSize.Zero) }
     var enemyHealth by remember { mutableStateOf(100) }
     var shots by remember { mutableStateOf(0) }
     var message by remember { mutableStateOf("وجّه علامة التصويب إلى اللاعب") }
@@ -172,24 +175,31 @@ private fun CameraGameView(onBack: () -> Unit) {
                 .build()
         )
 
-        controller.setImageAnalysisAnalyzer(
-            mainExecutor,
-            MlKitAnalyzer(
-                listOf(detector),
-                ImageAnalysis.COORDINATE_SYSTEM_VIEW_REFERENCED,
-                mainExecutor
-            ) { result ->
-                target = try {
-                    result?.getValue(detector)?.toCameraTarget()
-                } catch (_: Exception) {
-                    null
+        try {
+            controller.setImageAnalysisAnalyzer(
+                mainExecutor,
+                MlKitAnalyzer(
+                    listOf(detector),
+                    ImageAnalysis.COORDINATE_SYSTEM_VIEW_REFERENCED,
+                    mainExecutor
+                ) { result ->
+                    try {
+                        target = result?.getValue(detector)?.toCameraTarget()
+                        if (target == null) {
+                            message = "ابحث عن لاعب يظهر جسمه وكتفاه أمام الكاميرا"
+                        }
+                    } catch (error: Exception) {
+                        ErrorLogger.logError(context, "فشل تحليل وضعية اللاعب", error)
+                        target = null
+                        message = "تعذر تحليل الصورة — راجع التشخيص"
+                    }
                 }
-                if (target == null) {
-                    message = "ابحث عن لاعب يظهر جسمه وكتفاه أمام الكاميرا"
-                }
-            }
-        )
-        controller.bindToLifecycle(lifecycleOwner)
+            )
+            controller.bindToLifecycle(lifecycleOwner)
+        } catch (error: Exception) {
+            ErrorLogger.logError(context, "فشل تشغيل الكاميرا", error)
+            message = "تعذر تشغيل الكاميرا — راجع التشخيص"
+        }
 
         onDispose {
             controller.clearImageAnalysisAnalyzer()
@@ -210,8 +220,8 @@ private fun CameraGameView(onBack: () -> Unit) {
 
         // MlKitAnalyzer returns points in PreviewView coordinates.
         val aim = Offset(
-            x = context.resources.displayMetrics.widthPixels / 2f,
-            y = context.resources.displayMetrics.heightPixels / 2f
+            x = previewSize.width / 2f,
+            y = previewSize.height / 2f
         )
         val headHit = currentTarget.head?.let {
             hypot(it.x - aim.x, it.y - aim.y) <= currentTarget.headRadius
@@ -232,12 +242,12 @@ private fun CameraGameView(onBack: () -> Unit) {
         }
     }
 
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().onSizeChanged { previewSize = it }) {
         AndroidView(
             factory = { viewContext ->
-                PreviewView(viewContext).apply {
-                    scaleType = PreviewView.ScaleType.FILL_CENTER
-                    controller = this@apply.let { controller }
+                PreviewView(viewContext).also { previewView ->
+                    previewView.scaleType = PreviewView.ScaleType.FILL_CENTER
+                    previewView.controller = controller
                 }
             },
             modifier = Modifier.fillMaxSize()
