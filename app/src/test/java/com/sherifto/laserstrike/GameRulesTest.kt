@@ -74,4 +74,87 @@ class GameRulesTest {
         assertEquals(8, result.state.heat)
         assertFalse(result.blockedByHeat)
     }
+    @Test fun matchStartsWithSixHundredHealthAndTwentyOneRounds() {
+        val match = MatchRules.newMatch(1_000L)
+        assertEquals(600, match.playerOne.health)
+        assertEquals(600, match.playerTwo.health)
+        assertEquals(21, match.playerOne.ammo)
+        assertTrue(match.playerOne.grenadeAvailable)
+    }
+
+    @Test fun bodyAndHeadDamageFollowFinalRules() {
+        val start = MatchRules.newMatch(0L)
+        val body = MatchRules.fire(start, PlayerId.ONE, HitZone.BODY, 10L)
+        assertEquals(30, body.damage)
+        assertEquals(570, body.state.playerTwo.health)
+        val head = MatchRules.fire(start, PlayerId.ONE, HitZone.HEAD, 10L)
+        assertEquals(60, head.damage)
+        assertEquals(540, head.state.playerTwo.health)
+    }
+
+    @Test fun everyShotConsumesAmmoEvenOnMiss() {
+        val result = MatchRules.fire(MatchRules.newMatch(0L), PlayerId.ONE, HitZone.MISS, 1L)
+        assertEquals(0, result.damage)
+        assertEquals(20, result.state.playerOne.ammo)
+    }
+
+    @Test fun reloadTakesTwoSecondsAndRestoresMagazine() {
+        var state = MatchRules.fire(MatchRules.newMatch(0L), PlayerId.ONE, HitZone.MISS, 10L).state
+        state = MatchRules.reload(state, PlayerId.ONE, 100L).state
+        assertEquals(20, state.playerOne.ammo)
+        assertEquals(2_100L, state.playerOne.reloadingUntilMs)
+        assertEquals(ActionError.RELOADING, MatchRules.fire(state, PlayerId.ONE, HitZone.MISS, 2_000L).error)
+        state = MatchRules.completeReload(state, PlayerId.ONE, 2_100L)
+        assertEquals(21, state.playerOne.ammo)
+    }
+
+    @Test fun grenadeIsSingleUseAndRequiresVisibleOpponent() {
+        val start = MatchRules.newMatch(0L)
+        val hidden = MatchRules.grenade(start, PlayerId.ONE, false, 1L)
+        assertEquals(ActionError.TARGET_NOT_VISIBLE, hidden.error)
+        val hit = MatchRules.grenade(start, PlayerId.ONE, true, 2L)
+        assertEquals(100, hit.damage)
+        assertEquals(500, hit.state.playerTwo.health)
+        assertFalse(hit.state.playerOne.grenadeAvailable)
+        assertEquals(ActionError.GRENADE_USED,
+            MatchRules.grenade(hit.state, PlayerId.ONE, true, 3L).error)
+    }
+
+    @Test fun timeoutAwardsRoundToPlayerWithMoreHealth() {
+        val start = MatchRules.newMatch(0L).copy(
+            playerOne = PlayerState(health = 400),
+            playerTwo = PlayerState(health = 300)
+        )
+        val ended = MatchRules.tick(start, MatchRules.ROUND_DURATION_MS)
+        assertEquals(1, ended.playerOneRounds)
+        assertEquals(MatchStatus.WAITING, ended.matchStatus)
+    }
+
+    @Test fun tiedTimeoutEntersSuddenDeathAndNextDamageWins() {
+        val start = MatchRules.newMatch(0L)
+        val sudden = MatchRules.tick(start, MatchRules.ROUND_DURATION_MS)
+        assertEquals(RoundStatus.SUDDEN_DEATH, sudden.roundStatus)
+        val hit = MatchRules.fire(sudden, PlayerId.ONE, HitZone.BODY, 90_001L)
+        assertEquals(1, hit.state.playerOneRounds)
+        assertEquals(MatchStatus.WAITING, hit.state.matchStatus)
+    }
+
+    @Test fun firstPlayerToTwoRoundsFinishesMatch() {
+        var state = MatchRules.newMatch(0L).copy(playerTwo = PlayerState(health = 30))
+        state = MatchRules.fire(state, PlayerId.ONE, HitZone.BODY, 1L).state
+        state = MatchRules.startNextRound(state, 2L)
+        assertEquals(2, state.roundNumber)
+        state = state.copy(playerTwo = PlayerState(health = 30))
+        state = MatchRules.fire(state, PlayerId.ONE, HitZone.BODY, 3L).state
+        assertEquals(MatchStatus.FINISHED, state.matchStatus)
+        assertEquals(2, state.playerOneRounds)
+    }
+
+    @Test fun disconnectStopsMatchAndMarksPlayerOffline() {
+        val start = MatchRules.newMatch(0L)
+        val disconnected = MatchRules.setConnected(start, PlayerId.TWO, false)
+        assertEquals(MatchStatus.DISCONNECTED, disconnected.matchStatus)
+        assertFalse(disconnected.playerTwo.connected)
+    }
+
 }
