@@ -4,6 +4,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.sherifto.laserstrike.net.HostMatchAuthority
+import com.sherifto.laserstrike.net.MatchMessage
+import com.sherifto.laserstrike.net.HitZone as NetHitZone
+import com.sherifto.laserstrike.net.ClaimRejectReason
 
 class GameRulesTest {
     private val target = HitTarget(
@@ -155,6 +159,43 @@ class GameRulesTest {
         val disconnected = MatchRules.setConnected(start, PlayerId.TWO, false)
         assertEquals(MatchStatus.DISCONNECTED, disconnected.matchStatus)
         assertFalse(disconnected.playerTwo.connected)
+    }
+
+    @Test fun hostAuthorityAcceptsOnlyAuthenticatedFreshShotClaims() {
+        val authority = HostMatchAuthority("m-1", MatchRules.newMatch(0L), "host", "join")
+        val claim = MatchMessage.ShotClaim("m-1", 1, 1L, 10L, "join", "host", NetHitZone.HEAD)
+        val accepted = authority.accept(claim, "join", 11L) { true }
+        assertTrue(accepted.accepted)
+        assertEquals(540, accepted.state.playerOne.health)
+        val replay = authority.accept(claim, "join", 12L) { true }
+        assertFalse(replay.accepted)
+        assertEquals(ClaimRejectReason.REPLAYED_SEQUENCE, replay.rejectReason)
+    }
+
+    @Test fun hostAuthorityRejectsSpoofedIdentityAndWrongRound() {
+        val authority = HostMatchAuthority("m-2", MatchRules.newMatch(0L), "host", "join")
+        val spoofed = MatchMessage.ShotClaim("m-2", 1, 1L, 1L, "host", "join", NetHitZone.BODY)
+        assertEquals(ClaimRejectReason.WRONG_PLAYER,
+            authority.accept(spoofed, "join", 2L) { true }.rejectReason)
+        val wrongRound = spoofed.copy(roundId = 2, shooterId = "join", targetId = "host", seq = 2L)
+        assertEquals(ClaimRejectReason.WRONG_ROUND,
+            authority.accept(wrongRound, "join", 3L) { true }.rejectReason)
+    }
+
+    @Test fun hostAuthorityRejectsGrenadeWhenOpponentNotVisible() {
+        val authority = HostMatchAuthority("m-3", MatchRules.newMatch(0L), "host", "join")
+        val claim = MatchMessage.GrenadeClaim("m-3", 1, 1L, 1L, "join")
+        val rejected = authority.accept(claim, "join", 2L) { false }
+        assertFalse(rejected.accepted)
+        assertEquals(ClaimRejectReason.TARGET_NOT_VISIBLE, rejected.rejectReason)
+        assertTrue(rejected.state.playerOne.grenadeAvailable)
+    }
+
+    @Test fun hostAuthorityRejectsClaimFromUnknownSession() {
+        val authority = HostMatchAuthority("m-4", MatchRules.newMatch(0L), "host", "join")
+        val claim = MatchMessage.ShotClaim("m-4", 1, 1L, 1L, "join", "host", NetHitZone.BODY)
+        assertEquals(ClaimRejectReason.WRONG_PLAYER,
+            authority.accept(claim, "intruder", 2L) { true }.rejectReason)
     }
 
 }
