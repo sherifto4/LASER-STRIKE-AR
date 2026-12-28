@@ -2,7 +2,7 @@ name: Android Debug APK
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "camera-stage-1" ]
   workflow_dispatch:
 
 permissions:
