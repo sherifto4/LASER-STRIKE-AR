@@ -10,6 +10,7 @@ import android.media.ToneGenerator
 import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
+import android.util.Size
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.provider.Settings
@@ -18,6 +19,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.mlkit.vision.MlKitAnalyzer
 import androidx.camera.view.CameraController
 import androidx.camera.view.LifecycleCameraController
