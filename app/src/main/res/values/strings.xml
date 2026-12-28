@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">LASER STRIKE AR</string>
+    <string name="phase_zero_subtitle">المرحلة صفر • تأسيس المشروع</string>
+    <string name="camera_permission_granted">تم منح إذن الكاميرا</string>
+    <string name="camera_permission_not_granted">إذن الكاميرا لم يُمنح بعد</string>
+    <string name="camera_permission_button">طلب إذن الكاميرا</string>
+</resources>
