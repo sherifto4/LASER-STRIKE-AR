@@ -46,7 +46,6 @@ import com.google.mlkit.vision.pose.Pose
 import com.google.mlkit.vision.pose.PoseDetection
 import com.google.mlkit.vision.pose.PoseLandmark
 import com.google.mlkit.vision.pose.defaults.PoseDetectorOptions
-import kotlin.math.abs
 import kotlin.math.hypot
 
 private data class CameraTarget(
@@ -64,9 +63,12 @@ private fun Pose.toCameraTarget(): CameraTarget? {
     val leftShoulder = landmark(PoseLandmark.LEFT_SHOULDER) ?: return null
     val rightShoulder = landmark(PoseLandmark.RIGHT_SHOULDER) ?: return null
 
-    val left = minOf(leftShoulder.x, rightShoulder.x)
-    val right = maxOf(leftShoulder.x, rightShoulder.x)
-    val shoulderWidth = (right - left).coerceAtLeast(40f)
+    val rawLeft = minOf(leftShoulder.x, rightShoulder.x)
+    val rawRight = maxOf(leftShoulder.x, rightShoulder.x)
+    val rawWidth = rawRight - rawLeft
+    val shoulderWidth = rawWidth.coerceAtLeast(40f)
+    val left = rawLeft - (shoulderWidth - rawWidth) / 2f
+    val right = left + shoulderWidth
     val top = minOf(leftShoulder.y, rightShoulder.y)
     val hipY = listOfNotNull(
         landmark(PoseLandmark.LEFT_HIP)?.y,
