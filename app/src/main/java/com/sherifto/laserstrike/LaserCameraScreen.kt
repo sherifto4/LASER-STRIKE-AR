@@ -1,6 +1,7 @@
 package com.sherifto.laserstrike
 
 import android.Manifest
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -64,6 +65,10 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -159,6 +164,14 @@ fun LaserCameraScreen(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val view = LocalView.current
+    DisposableEffect(view) {
+        val window = (view.context as? Activity)?.window
+        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
+        controller?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller?.hide(WindowInsetsCompat.Type.systemBars())
+        onDispose { controller?.show(WindowInsetsCompat.Type.systemBars()) }
+    }
     BackHandler(onBack = onBack)
     var cameraGranted by remember {
         mutableStateOf(
@@ -481,34 +494,84 @@ private fun CameraGameView(
 
         Canvas(Modifier.fillMaxSize()) {
             val current = target
-            current?.body?.let { body ->
-                drawRect(Color(0xFF5BFF9A), body.topLeft,
-                    androidx.compose.ui.geometry.Size(body.width, body.height),
-                    style = Stroke(width = 2.5f))
+            // Detection guides are diagnostic only; keep the normal game view clean.
+            if (BuildConfig.DEBUG) {
+                current?.body?.let { body ->
+                    drawRect(Color(0xFF5BFF9A), body.topLeft,
+                        androidx.compose.ui.geometry.Size(body.width, body.height),
+                        style = Stroke(width = 2f))
+                }
+                current?.head?.let { head ->
+                    drawCircle(Color(0xFFFFA45B), current.headRadius, head, style = Stroke(width = 2f))
+                }
             }
-            current?.head?.let { head ->
-                drawCircle(Color(0xFFFFA45B), current.headRadius, head, style = Stroke(width = 2.5f))
-            }
-            val reticleRadius = if (aimMode) 13f else 24f
-            drawCircle(Color.White.copy(alpha = 0.82f), reticleRadius, center, style = Stroke(width = 2f))
-            drawLine(Color.White.copy(alpha = 0.82f), Offset(center.x - reticleRadius - 8f, center.y),
-                Offset(center.x + reticleRadius + 8f, center.y), 1.5f)
-            drawLine(Color.White.copy(alpha = 0.82f), Offset(center.x, center.y - reticleRadius - 8f),
-                Offset(center.x, center.y + reticleRadius + 8f), 1.5f)
+
+            val reticleRadius = if (aimMode) 15f else 22f
+            drawCircle(Color.White.copy(alpha = 0.88f), reticleRadius, center, style = Stroke(width = 2f))
+            drawLine(Color.White.copy(alpha = 0.88f), Offset(center.x - reticleRadius - 9f, center.y),
+                Offset(center.x + reticleRadius + 9f, center.y), 1.5f)
+            drawLine(Color.White.copy(alpha = 0.88f), Offset(center.x, center.y - reticleRadius - 9f),
+                Offset(center.x, center.y + reticleRadius + 9f), 1.5f)
             drawCircle(Color.White, 2.5f, center)
 
-            // Temporary 2D prototype placeholder. Detailed original weapon art is the next step.
-            val gunX = size.width * 0.68f
-            val gunY = size.height * 0.83f
-            drawRoundRect(Color(0xFF171B20), Offset(gunX, gunY),
-                androidx.compose.ui.geometry.Size(size.width * 0.29f, size.height * 0.075f),
-                androidx.compose.ui.geometry.CornerRadius(18f))
-            drawRoundRect(Color(0xFF9EA7B0), Offset(gunX + size.width * 0.06f, gunY - size.height * 0.025f),
-                androidx.compose.ui.geometry.Size(size.width * 0.19f, size.height * 0.027f),
-                androidx.compose.ui.geometry.CornerRadius(7f))
-            drawRoundRect(Color(0xFFB68A35), Offset(gunX + size.width * 0.08f, gunY + size.height * 0.045f),
-                androidx.compose.ui.geometry.Size(size.width * 0.11f, size.height * 0.018f),
-                androidx.compose.ui.geometry.CornerRadius(5f))
+            // Original lightweight layered rifle silhouette, drawn over the live camera preview.
+            val unit = size.width / 400f
+            val right = size.width * 0.99f
+            val baseY = size.height * 0.93f
+            val stock = Path().apply {
+                moveTo(size.width * 0.56f, baseY + 28f * unit)
+                lineTo(size.width * 0.68f, baseY - 5f * unit)
+                lineTo(right, baseY - 42f * unit)
+                lineTo(right, size.height)
+                lineTo(size.width * 0.70f, size.height)
+                close()
+            }
+            drawPath(stock, Color(0xFF171B22))
+            drawPath(stock, Color(0xFF59616B).copy(alpha = 0.7f), style = Stroke(2.2f * unit))
+            val receiver = Path().apply {
+                moveTo(size.width * 0.48f, baseY - 36f * unit)
+                lineTo(size.width * 0.91f, baseY - 49f * unit)
+                lineTo(size.width * 0.96f, baseY - 10f * unit)
+                lineTo(size.width * 0.66f, baseY + 8f * unit)
+                lineTo(size.width * 0.54f, baseY + 2f * unit)
+                close()
+            }
+            drawPath(receiver, Color(0xFF303943))
+            drawPath(receiver, Color(0xFF87919A), style = Stroke(1.7f * unit))
+            drawRoundRect(Color(0xFF11161C), Offset(size.width * 0.63f, baseY - 73f * unit),
+                androidx.compose.ui.geometry.Size(size.width * 0.25f, 18f * unit),
+                androidx.compose.ui.geometry.CornerRadius(5f * unit))
+            drawRoundRect(Color(0xFF77828D), Offset(size.width * 0.66f, baseY - 78f * unit),
+                androidx.compose.ui.geometry.Size(size.width * 0.18f, 5f * unit),
+                androidx.compose.ui.geometry.CornerRadius(2f * unit))
+            drawRoundRect(Color(0xFF0D1116), Offset(size.width * 0.73f, baseY - 95f * unit),
+                androidx.compose.ui.geometry.Size(size.width * 0.08f, 21f * unit),
+                androidx.compose.ui.geometry.CornerRadius(4f * unit))
+            drawRoundRect(Color(0xFF9AA4AE), Offset(size.width * 0.75f, baseY - 91f * unit),
+                androidx.compose.ui.geometry.Size(size.width * 0.04f, 4f * unit),
+                androidx.compose.ui.geometry.CornerRadius(2f * unit))
+            val grip = Path().apply {
+                moveTo(size.width * 0.68f, baseY - 4f * unit)
+                lineTo(size.width * 0.77f, baseY - 7f * unit)
+                lineTo(size.width * 0.80f, baseY + 54f * unit)
+                lineTo(size.width * 0.73f, baseY + 66f * unit)
+                close()
+            }
+            drawPath(grip, Color(0xFF171D24))
+            drawPath(grip, Color(0xFF66717B), style = Stroke(1.5f * unit))
+            // Metallic forearm and glove silhouette.
+            val arm = Path().apply {
+                moveTo(size.width * 0.40f, size.height)
+                lineTo(size.width * 0.51f, baseY - 8f * unit)
+                lineTo(size.width * 0.64f, baseY + 4f * unit)
+                lineTo(size.width * 0.70f, size.height)
+                close()
+            }
+            drawPath(arm, Color(0xFF46515D))
+            drawPath(arm, Color(0xFF9CA7B1), style = Stroke(2f * unit))
+            drawRoundRect(Color(0xFF9B773C), Offset(size.width * 0.53f, baseY + 10f * unit),
+                androidx.compose.ui.geometry.Size(size.width * 0.09f, 10f * unit),
+                androidx.compose.ui.geometry.CornerRadius(3f * unit))
         }
 
         // Match the light, thin, translucent HUD in the reference video.
@@ -598,8 +661,8 @@ private fun CameraGameView(
 
         if (BuildConfig.DEBUG) {
             Text(
-                "DEBUG • FPS: $detectionFps • cycle: ${detectionCycleMs}ms • $cameraStatus",
-                color = Color.White.copy(alpha = 0.72f), fontSize = 8.sp,
+                "FPS $detectionFps • ${detectionCycleMs}ms",
+                color = Color.White.copy(alpha = 0.52f), fontSize = 7.sp,
                 modifier = Modifier.align(Alignment.TopEnd).padding(5.dp)
             )
         }
