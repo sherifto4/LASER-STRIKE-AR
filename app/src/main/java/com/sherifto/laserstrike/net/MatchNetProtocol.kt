@@ -150,6 +150,7 @@ object MatchMessageCodec {
     } catch (_: IllegalArgumentException) {
         null
     }
+    }
 }
 
 enum class ClaimRejectReason {
