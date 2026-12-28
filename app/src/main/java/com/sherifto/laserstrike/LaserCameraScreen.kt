@@ -255,13 +255,21 @@ private fun CameraGameView(
     var beamVisible by remember { mutableStateOf(false) }
     var beamJob by remember { mutableStateOf<Job?>(null) }
 
-    DisposableEffect(toneGenerator) {\n        onDispose { toneGenerator.release() }\n    }\n\n    val controller = remember(context, lowGraphics) {
+    val toneGenerator = remember(soundEnabled) {
+        if (soundEnabled) ToneGenerator(AudioManager.STREAM_MUSIC, 65) else null
+    }
+    DisposableEffect(toneGenerator) {
+        onDispose { toneGenerator?.release() }
+    }
+
+    val controller = remember(context, lowGraphics) {
         LifecycleCameraController(context).apply {
             cameraSelector = CameraSelector.DEFAULT_BACK_CAMERA
             // Preview is a required, always-enabled CameraController use case.
             // Keep only ImageAnalysis enabled in addition to the mandatory preview.
             setEnabledUseCases(CameraController.IMAGE_ANALYSIS)
-            setImageAnalysisBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)\n            if (lowGraphics) {\n                setImageAnalysisResolutionSelector(\n                    ResolutionSelector.Builder()\n                        .setResolutionStrategy(\n                            ResolutionStrategy(\n                                Size(480, 360),\n                                ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER\n                            )\n                        )\n                        .build()\n                )\n            }
+            setImageAnalysisBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+            if (lowGraphics) {\n                setImageAnalysisResolutionSelector(\n                    ResolutionSelector.Builder()\n                        .setResolutionStrategy(\n                            ResolutionStrategy(\n                                Size(480, 360),\n                                ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER\n                            )\n                        )\n                        .build()\n                )\n            }
         }
     }
 
@@ -336,7 +344,7 @@ private fun CameraGameView(
     fun playShotFeedback() {
         if (soundEnabled) {
             try {
-                toneGenerator.startTone(ToneGenerator.TONE_PROP_BEEP, 75)
+                toneGenerator?.startTone(ToneGenerator.TONE_PROP_BEEP, 75)
             } catch (error: Exception) {
                 ErrorLogger.logError(context, "تعذر تشغيل صوت الإطلاق", error, "CameraGameView.sound")
             }
