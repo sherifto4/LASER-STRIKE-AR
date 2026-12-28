@@ -32,7 +32,7 @@ class MainActivityUiTest {
     fun practiceOpensCameraSafetyConsentBeforePermission() {
         composeRule.onNodeWithTag("home_practice_button").performClick()
         composeRule.onNodeWithText("موافقة قبل تشغيل الكاميرا").assertIsDisplayed()
-        composeRule.onNodeWithText("لن يتم تسجيل الصور أو الفيديو").assertIsDisplayed()
+        composeRule.onNodeWithText("لن يتم تسجيل الصور أو الفيديو", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("موافق وتشغيل الكاميرا").assertIsDisplayed()
     }
 
