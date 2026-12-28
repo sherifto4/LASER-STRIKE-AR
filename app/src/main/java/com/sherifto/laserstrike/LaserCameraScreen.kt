@@ -253,7 +253,7 @@ private fun CameraGameView(
     var beamVisible by remember { mutableStateOf(false) }
     var beamJob by remember { mutableStateOf<Job?>(null) }
 
-    val controller = remember(context, lowGraphics) {
+    DisposableEffect(toneGenerator) {\n        onDispose { toneGenerator.release() }\n    }\n\n    val controller = remember(context, lowGraphics) {
         LifecycleCameraController(context).apply {
             cameraSelector = CameraSelector.DEFAULT_BACK_CAMERA
             // Preview is a required, always-enabled CameraController use case.
@@ -341,10 +341,7 @@ private fun CameraGameView(
     fun playShotFeedback() {
         if (soundEnabled) {
             try {
-                ToneGenerator(AudioManager.STREAM_MUSIC, 65).apply {
-                    startTone(ToneGenerator.TONE_PROP_BEEP, 75)
-                    release()
-                }
+                toneGenerator.startTone(ToneGenerator.TONE_PROP_BEEP, 75)
             } catch (error: Exception) {
                 ErrorLogger.logError(context, "تعذر تشغيل صوت الإطلاق", error, "CameraGameView.sound")
             }
